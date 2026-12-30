@@ -18,10 +18,6 @@ function escapeText(value) {
   return span.innerHTML.replaceAll('"', '&quot;').replaceAll("'", '&#39;');
 }
 
-function normalizeName(value) {
-  return String(value ?? '').normalize('NFKC').trim().toLowerCase();
-}
-
 function notify(message = '', error = false) {
   byId('message').textContent = message;
   byId('message').classList.toggle('error', error);
@@ -49,14 +45,6 @@ async function readResponse(response) {
   return {result, text, isJson};
 }
 
-async function loadState() {
-  const response = await fetch('/api');
-  const {result, text, isJson} = await readResponse(response);
-  if (!response.ok) throw new Error(responseError(result, text, response.status));
-  if (!isJson || !result || typeof result !== 'object') throw new Error('服务器返回了无效响应');
-  return result;
-}
-
 async function request(body) {
   const options = body ? {
     method: 'POST', headers: {'Content-Type': 'application/json'},
@@ -66,11 +54,13 @@ async function request(body) {
   const {result, text, isJson} = await readResponse(response);
   if (!response.ok) {
     const message = responseError(result, text, response.status);
-    if (message === VERSION_CONFLICT) {
-      state = await loadState();
-      const error = new Error(message);
-      error.code = 'STALE_VERSION';
-      throw error;
+    if (body && message === VERSION_CONFLICT) {
+      clearPlan();
+      state = await request();
+      render();
+      if (dialog.open) throw new Error('数据已刷新，请核对当前输入后再保存。');
+      if (body.action === 'import') throw new Error('数据已刷新，请重新导入问卷。');
+      throw new Error('数据已刷新，请重新预览报价。');
     }
     throw new Error(message);
   }
@@ -258,7 +248,6 @@ async function preview() {
 }
 
 byId('edit').onsubmit = async event => {
-  if (event.submitter?.value === 'cancel') return;
   event.preventDefault();
   const data = new FormData(event.target);
   const body = {...draft};
@@ -298,7 +287,6 @@ byId('apply').onclick = async () => {
     notify('已更新演示台账，可再次预览核对折扣。');
   } catch (error) {
     notify(error.message, true);
-    if (error.code === 'STALE_VERSION') clearPlan();
   }
 };
 
@@ -314,10 +302,10 @@ byId('import').onchange = async event => {
   try {
     if (file.size > 120 * 1024) throw new Error('问卷文件须小于 120 KiB');
     const data = await request({action: 'import', csv: await file.text()});
-    const existing = state.suppliers.find(s => normalizeName(s.name) === normalizeName(data.name));
+    const existing = state.suppliers.find(s => s.name === data.name);
     survey(existing);
     byId('dialog-title').textContent = existing ? '预览更新已有问卷' : '预览导入问卷';
-    byId('supplier').value = existing ? existing.name : data.name;
+    byId('supplier').value = data.name;
     for (const cap of state.capabilities) byId(cap.key).checked = data.claims.includes(cap.key);
     for (const [name, value] of Object.entries(data.quotas)) {
       byId('edit').elements.namedItem(name).value = value ?? '';

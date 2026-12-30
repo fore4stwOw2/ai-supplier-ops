@@ -20,7 +20,7 @@ cd ai-supplier-ops
 python3 app.py
 ```
 
-打开 [本地工作台](http://127.0.0.1:8765)。端口占用时可用 `python3 app.py --port 0`，再打开终端显示的地址。所有标签页共享本次进程的内存数据。点击「重置数据」恢复初始样例，Ctrl+C 结束演示。
+打开 [127.0.0.1:8765](http://127.0.0.1:8765) 或 [localhost:8765](http://localhost:8765)。端口占用时可用 `python3 app.py --port 0`，再打开终端显示的地址。所有标签页共享本次进程的内存数据。点击「重置数据」恢复初始样例，Ctrl+C 结束演示。
 
 ## 三个可以动手验证的场景
 
@@ -55,7 +55,7 @@ python3 app.py
 
 示例中的供应商、模型、折扣、配额门槛和实测记录均为虚构。核验由人记录，程序根据结果计算建议。演示用 CSV 和内存台账替代内部飞书读写，范围限于供应商侧。当前版本只保留每项的最新核验，按供应商维度比较能力，报价则精确到模型与资源。线上审批、历史审计和跨系统同步属于原业务环境的独立环节。
 
-本地服务只监听 `127.0.0.1`。API 校验 Host 和 Origin，响应带 CSP、`X-Content-Type-Options` 与 `Referrer-Policy`，请求体上限为 128 KiB，适合演示和本地评审。
+本地服务只监听 `127.0.0.1`，接受当前端口的 `127.0.0.1` 和 `localhost` 两种 Host。提交时，Origin 必须与本次请求的协议、主机和端口一致。请求体上限为 128 KiB，响应带 CSP、`X-Content-Type-Options` 与 `Referrer-Policy`。
 
 [查看规则、数据格式与实现边界](docs/design.md) · [核验逻辑](assessment.py) · [问卷回流](survey.py) · [报价匹配](pricing.py) · [工作台服务](app.py)
 
@@ -71,4 +71,4 @@ python3 app.py
 
 ## 验证
 
-运行 `python3 -m unittest -v`。测试覆盖问卷映射、实测隔离、配额门槛、报价消歧、重复执行和多标签页过期预览等场景。用例见 [test_workflows.py](test_workflows.py)。
+运行 `python3 -m unittest -v`。测试覆盖问卷映射、实测隔离、配额门槛、报价消歧、重复执行、多标签页过期预览和 HTTP 边界。用例见 [test_workflows.py](test_workflows.py) 与 [test_http.py](test_http.py)。

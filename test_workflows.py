@@ -140,6 +140,19 @@ class WorkflowTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.workspace.change(dict(data, action="survey", create=True, version=self.workspace.version))
 
+    def test_import_and_create_share_unicode_name_matching(self):
+        source = example("survey.csv")
+        data = parse_survey(source)
+        data["name"] = "Straße"
+        self.workspace.change(dict(data, action="survey", create=True, version=self.workspace.version))
+        version = self.workspace.version
+        alias = "ＳＴＲＡＳＳＥ"
+        preview = self.workspace.change(dict(action="import", csv=source.replace("云帧样例", alias), version=version))
+        self.assertEqual(preview["name"], "Straße")
+        with self.assertRaisesRegex(ValueError, "同名供应商"):
+            self.workspace.change(dict(data, name=alias, action="survey", create=True, version=version))
+        self.workspace.change(dict(preview, action="survey", create=False, version=version))
+
     def test_review_boundaries_and_unverified_clears_record(self):
         body = {
             "action": "review",

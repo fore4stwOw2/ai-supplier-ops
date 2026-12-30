@@ -140,6 +140,41 @@ class WorkflowTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.workspace.change(dict(data, action="survey", create=True, version=self.workspace.version))
 
+    def test_review_boundaries_and_unverified_clears_record(self):
+        body = {
+            "action": "review",
+            "name": "栖光影像",
+            "key": "seed",
+            "result": "通过",
+            "evidence": "x" * 240,
+            "version": self.workspace.version,
+        }
+        self.workspace.change(body)
+        with self.assertRaises(ValueError):
+            self.workspace.change(dict(body, evidence="x" * 241, version=self.workspace.version))
+        self.workspace.change(dict(body, result="未验证", evidence="", version=self.workspace.version))
+        self.assertEqual(self.workspace.suppliers["栖光影像"].snapshot()["rows"]["seed"]["evidence"], "")
+
+    def test_supplier_name_and_quota_boundaries(self):
+        data = parse_survey(example("survey.csv"))
+        data["name"] = "甲" * 24
+        data["quotas"] = {key: 10**9 for key in QUOTAS}
+        self.workspace.change(dict(data, action="survey", create=True, version=self.workspace.version))
+        data["name"] = "乙" * 25
+        with self.assertRaises(ValueError):
+            self.workspace.change(dict(data, action="survey", create=True, version=self.workspace.version))
+
+    def test_pending_previews_are_capped(self):
+        for _ in range(17):
+            self.workspace.change(dict(self.batch, action="preview"))
+        self.assertEqual(len(self.workspace.pending), 16)
+
+    def test_missing_supplier_is_explicit(self):
+        with self.assertRaisesRegex(ValueError, "供应商不存在，请刷新页面"):
+            self.workspace.change(dict(self.batch, action="review", name="不存在", key="seed", result="通过", evidence="依据"))
+        with self.assertRaisesRegex(ValueError, "供应商不存在，请刷新页面"):
+            self.workspace.change(dict(self.batch, action="survey", create=False, name="不存在", claims=[], quotas=QUOTAS))
+
 
 if __name__ == "__main__":
     unittest.main()

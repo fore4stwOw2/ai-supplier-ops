@@ -1,5 +1,9 @@
 # LensOps · AI 模型供应商接入与运营管理
 
+[![CI](https://github.com/fore4stwOw2/ai-supplier-ops/actions/workflows/ci.yml/badge.svg)](https://github.com/fore4stwOw2/ai-supplier-ops/actions/workflows/ci.yml)
+
+LensOps is a local workbench for reviewing AI video model suppliers. It turns supplier questionnaires into a capability matrix, keeps measured evidence separate from supplier claims, and compares quotas with business thresholds. It also previews model discount imports and blocks ambiguous matches before applying a batch. The demo uses in-memory data and Python's standard library so the full workflow runs locally.
+
 供应商说能返回上游任务 ID，实测却只拿到一个代理编号。客户遇到生成失败时，团队拿什么追查上游日志？
 
 LensOps 把视频模型接入时的**供应商答复、实测依据、配额缺口和报价变更**放在同一个工作台里。产品经理判断能否试接，技术同事核对接口行为，商务同事确认报价具体对应哪条资源。
@@ -51,7 +55,19 @@ python3 app.py
 
 示例中的供应商、模型、折扣、配额门槛和实测记录均为虚构。核验由人记录，程序根据结果计算建议。演示用 CSV 和内存台账替代内部飞书读写，范围限于供应商侧。当前版本只保留每项的最新核验，按供应商维度比较能力，报价则精确到模型与资源。线上审批、历史审计和跨系统同步属于原业务环境的独立环节。
 
+本地服务只监听 `127.0.0.1`。API 校验 Host 和 Origin，响应带 CSP、`X-Content-Type-Options` 与 `Referrer-Policy`，请求体上限为 128 KiB，适合演示和本地评审。
+
 [查看规则、数据格式与实现边界](docs/design.md) · [核验逻辑](assessment.py) · [问卷回流](survey.py) · [报价匹配](pricing.py) · [工作台服务](app.py)
+
+## 目录结构与架构入口
+
+- `app.py` 启动本地 HTTP 服务并维护进程内工作区状态。
+- `assessment.py` 和 `survey.py` 定义能力、配额、问卷映射与核验规则。
+- `pricing.py` 负责报价 CSV 的匹配、消歧、预览和整批应用。
+- `web/` 提供无构建步骤的浏览器工作台。
+- `test_workflows.py` 覆盖领域规则，`test_http.py` 覆盖 HTTP 边界。
+
+数据流和取舍见 [设计说明](docs/design.md) 中的 Mermaid 架构图。
 
 ## 验证
 

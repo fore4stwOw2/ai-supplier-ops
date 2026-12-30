@@ -10,6 +10,7 @@ let page = 'matrix';
 let filter = 'all';
 let draft;
 let previewed;
+const VERSION_CONFLICT = '数据已变动，请刷新页面并重新预览';
 
 function escapeText(value) {
   const span = document.createElement('span');
@@ -17,9 +18,43 @@ function escapeText(value) {
   return span.innerHTML.replaceAll('"', '&quot;').replaceAll("'", '&#39;');
 }
 
+function normalizeName(value) {
+  return String(value ?? '').normalize('NFKC').trim().toLowerCase();
+}
+
 function notify(message = '', error = false) {
   byId('message').textContent = message;
   byId('message').classList.toggle('error', error);
+}
+
+function responseError(result, text, status) {
+  if (result && typeof result.error === 'string' && result.error) return result.error;
+  const plainText = text.trim();
+  if (plainText && !plainText.startsWith('<')) return plainText.slice(0, 200);
+  return `请求失败 (${status})`;
+}
+
+async function readResponse(response) {
+  const text = await response.text();
+  const contentType = response.headers.get('content-type') || '';
+  let result = {};
+  let isJson = contentType.includes('application/json');
+  if (isJson && text) {
+    try {
+      result = JSON.parse(text);
+    } catch (_) {
+      isJson = false;
+    }
+  }
+  return {result, text, isJson};
+}
+
+async function loadState() {
+  const response = await fetch('/api');
+  const {result, text, isJson} = await readResponse(response);
+  if (!response.ok) throw new Error(responseError(result, text, response.status));
+  if (!isJson || !result || typeof result !== 'object') throw new Error('服务器返回了无效响应');
+  return result;
 }
 
 async function request(body) {
@@ -28,8 +63,18 @@ async function request(body) {
     body: JSON.stringify({...body, version: state.version}),
   } : {};
   const response = await fetch('/api', options);
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error);
+  const {result, text, isJson} = await readResponse(response);
+  if (!response.ok) {
+    const message = responseError(result, text, response.status);
+    if (message === VERSION_CONFLICT) {
+      state = await loadState();
+      const error = new Error(message);
+      error.code = 'STALE_VERSION';
+      throw error;
+    }
+    throw new Error(message);
+  }
+  if (!isJson || !result || typeof result !== 'object') throw new Error('服务器返回了无效响应');
   return result;
 }
 
@@ -253,11 +298,13 @@ byId('apply').onclick = async () => {
     notify('已更新演示台账，可再次预览核对折扣。');
   } catch (error) {
     notify(error.message, true);
+    if (error.code === 'STALE_VERSION') clearPlan();
   }
 };
 
 byId('reset').onclick = () => openEditor('恢复初始样例？',
   '<p>本次服务中的问卷、核验和折扣修改都将清空。</p>', {action: 'reset'}, '确认重置');
+byId('cancel').onclick = () => dialog.close();
 byId('add').onclick = () => survey();
 byId('upload').onclick = () => byId('import').click();
 byId('import').onchange = async event => {
@@ -267,10 +314,10 @@ byId('import').onchange = async event => {
   try {
     if (file.size > 120 * 1024) throw new Error('问卷文件须小于 120 KiB');
     const data = await request({action: 'import', csv: await file.text()});
-    const existing = state.suppliers.find(s => s.name === data.name);
+    const existing = state.suppliers.find(s => normalizeName(s.name) === normalizeName(data.name));
     survey(existing);
     byId('dialog-title').textContent = existing ? '预览更新已有问卷' : '预览导入问卷';
-    byId('supplier').value = data.name;
+    byId('supplier').value = existing ? existing.name : data.name;
     for (const cap of state.capabilities) byId(cap.key).checked = data.claims.includes(cap.key);
     for (const [name, value] of Object.entries(data.quotas)) {
       byId('edit').elements.namedItem(name).value = value ?? '';

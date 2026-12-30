@@ -66,7 +66,9 @@ class Workspace:
             original = Workspace()
             self.suppliers, self.catalog = original.suppliers, original.catalog
         elif action == "review":
-            supplier = self.suppliers[body["name"]]
+            supplier = self.suppliers.get(body.get("name"))
+            if supplier is None:
+                raise ValueError("供应商不存在，请刷新页面")
             supplier.review(body["key"], body["result"], body["evidence"])
         elif action == "survey":
             name = body["name"].strip()
@@ -77,7 +79,9 @@ class Workspace:
                     raise ValueError("同名供应商已存在，请从供应商列表编辑问卷")
                 supplier = Supplier(name)
             else:
-                supplier = self.suppliers[name]
+                supplier = self.suppliers.get(name)
+                if supplier is None:
+                    raise ValueError("供应商不存在，请刷新页面")
             supplier.ingest(body["claims"], body["quotas"])
             self.suppliers[name] = supplier
         else:
@@ -88,6 +92,18 @@ class Workspace:
 
 
 class Handler(BaseHTTPRequestHandler):
+    server_version = "LensOps/1.0"
+    sys_version = ""
+
+    def version_string(self):
+        return self.server_version
+
+    def end_headers(self):
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; base-uri 'none'")
+        super().end_headers()
+
     def respond(self, data, status=200, mime="application/json"):
         if not isinstance(data, bytes):
             data = json.dumps(data, ensure_ascii=False).encode()
@@ -95,7 +111,6 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", f"{mime}; charset=utf-8")
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
-        self.send_header("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; base-uri 'none'")
         self.end_headers()
         self.wfile.write(data)
 
@@ -110,6 +125,19 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_error(404)
         filename, mime = STATIC[self.path]
         self.respond((ROOT / "web" / filename).read_bytes(), mime=mime)
+
+    def do_HEAD(self):
+        if self.headers.get("Host") != self.server.host:
+            return self.send_error(403)
+        if self.path not in STATIC:
+            return self.send_error(404)
+        filename, mime = STATIC[self.path]
+        data = (ROOT / "web" / filename).read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", f"{mime}; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
 
     def do_POST(self):
         if (self.path != "/api" or self.headers.get("Host") != self.server.host
@@ -130,14 +158,19 @@ class Handler(BaseHTTPRequestHandler):
         self.respond(result)
 
 
+def create_server(port: int = 8765) -> ThreadingHTTPServer:
+    server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    server.host = f"127.0.0.1:{server.server_port}"
+    server.workspace = Workspace()
+    server.lock = Lock()
+    return server
+
+
 def main():
     parser = argparse.ArgumentParser(description="AI 模型供应商接入工作台")
     parser.add_argument("--port", type=int, default=8765)
     args = parser.parse_args()
-    with ThreadingHTTPServer(("127.0.0.1", args.port), Handler) as server:
-        server.host = f"127.0.0.1:{server.server_port}"
-        server.workspace = Workspace()
-        server.lock = Lock()
+    with create_server(args.port) as server:
         print(f"打开 http://{server.host}  ·  Ctrl+C 退出并清空演示数据", flush=True)
         try:
             server.serve_forever()

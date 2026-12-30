@@ -1,0 +1,146 @@
+[
+  {
+    "name": "栖光影像",
+    "claims": [
+      "seed",
+      "return_last_frame",
+      "adaptive_duration",
+      "task_id",
+      "usage",
+      "asset_id",
+      "execution_expires_after",
+      "tools",
+      "safety_identifier",
+      "output_format",
+      "preview",
+      "official_url",
+      "asset_group"
+    ],
+    "quotas": {
+      "任务并发": 80,
+      "创建 RPM": 120,
+      "查询 QPS": 30,
+      "素材数": 50000,
+      "素材组数": 200
+    },
+    "passed": [
+      "seed",
+      "return_last_frame",
+      "adaptive_duration",
+      "task_id",
+      "usage",
+      "asset_id",
+      "execution_expires_after",
+      "output_format",
+      "preview",
+      "official_url",
+      "asset_group"
+    ],
+    "failed": {
+      "bitrate_mode": "两次请求的输出码率策略一致。"
+    }
+  },
+  {
+    "name": "弦月引擎",
+    "claims": [
+      "seed",
+      "return_last_frame",
+      "adaptive_duration",
+      "task_id",
+      "usage",
+      "asset_id",
+      "tools",
+      "preview",
+      "official_url"
+    ],
+    "quotas": {
+      "任务并发": 60,
+      "创建 RPM": 90,
+      "查询 QPS": 20,
+      "素材数": 40000,
+      "素材组数": 100
+    },
+    "passed": [
+      "seed",
+      "return_last_frame",
+      "adaptive_duration",
+      "usage",
+      "asset_id",
+      "tools",
+      "official_url"
+    ],
+    "failed": {
+      "task_id": "响应只含代理方的任务编号。用该编号向上游查询，两次均返回任务不存在。",
+      "asset_group": "接口未提供分组参数。"
+    }
+  },
+  {
+    "name": "帧屿科技",
+    "claims": [
+      "seed",
+      "return_last_frame",
+      "adaptive_duration",
+      "task_id",
+      "usage",
+      "asset_id",
+      "execution_expires_after",
+      "safety_identifier",
+      "output_format",
+      "asset_group",
+      "bitrate_mode"
+    ],
+    "quotas": {
+      "任务并发": 48,
+      "创建 RPM": 60,
+      "查询 QPS": 12,
+      "素材数": 20000,
+      "素材组数": 140
+    },
+    "passed": [
+      "seed",
+      "return_last_frame",
+      "task_id",
+      "usage",
+      "execution_expires_after",
+      "safety_identifier",
+      "output_format",
+      "asset_group",
+      "bitrate_mode"
+    ],
+    "failed": {
+      "preview": "请求返回不支持样片模式。"
+    }
+  },
+  {
+    "name": "映川视觉",
+    "claims": [
+      "seed",
+      "adaptive_duration",
+      "task_id",
+      "usage",
+      "asset_id",
+      "output_format",
+      "preview",
+      "official_url"
+    ],
+    "quotas": {
+      "任务并发": 24,
+      "创建 RPM": 60,
+      "查询 QPS": 8,
+      "素材数": 10000,
+      "素材组数": 100
+    },
+    "passed": [
+      "seed",
+      "adaptive_duration",
+      "task_id",
+      "asset_id",
+      "output_format",
+      "preview"
+    ],
+    "failed": {
+      "return_last_frame": "请求成功，结果中没有末帧字段。",
+      "usage": "仅返回总费用，缺少逐项用量。"
+    }
+  }
+]

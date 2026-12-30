@@ -10,6 +10,7 @@ let page = 'matrix';
 let filter = 'all';
 let draft;
 let previewed;
+const VERSION_CONFLICT = '数据已变动，请刷新页面并重新预览';
 
 function escapeText(value) {
   const span = document.createElement('span');
@@ -22,14 +23,48 @@ function notify(message = '', error = false) {
   byId('message').classList.toggle('error', error);
 }
 
+function responseError(result, text, status) {
+  if (result && typeof result.error === 'string' && result.error) return result.error;
+  const plainText = text.trim();
+  if (plainText && !plainText.startsWith('<')) return plainText.slice(0, 200);
+  return `请求失败 (${status})`;
+}
+
+async function readResponse(response) {
+  const text = await response.text();
+  const contentType = response.headers.get('content-type') || '';
+  let result = {};
+  let isJson = contentType.includes('application/json');
+  if (isJson && text) {
+    try {
+      result = JSON.parse(text);
+    } catch (_) {
+      isJson = false;
+    }
+  }
+  return {result, text, isJson};
+}
+
 async function request(body) {
   const options = body ? {
     method: 'POST', headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({...body, version: state.version}),
   } : {};
   const response = await fetch('/api', options);
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error);
+  const {result, text, isJson} = await readResponse(response);
+  if (!response.ok) {
+    const message = responseError(result, text, response.status);
+    if (body && message === VERSION_CONFLICT) {
+      clearPlan();
+      state = await request();
+      render();
+      if (dialog.open) throw new Error('数据已刷新，请核对当前输入后再保存。');
+      if (body.action === 'import') throw new Error('数据已刷新，请重新导入问卷。');
+      throw new Error('数据已刷新，请重新预览报价。');
+    }
+    throw new Error(message);
+  }
+  if (!isJson || !result || typeof result !== 'object') throw new Error('服务器返回了无效响应');
   return result;
 }
 
@@ -213,7 +248,6 @@ async function preview() {
 }
 
 byId('edit').onsubmit = async event => {
-  if (event.submitter?.value === 'cancel') return;
   event.preventDefault();
   const data = new FormData(event.target);
   const body = {...draft};
@@ -258,6 +292,7 @@ byId('apply').onclick = async () => {
 
 byId('reset').onclick = () => openEditor('恢复初始样例？',
   '<p>本次服务中的问卷、核验和折扣修改都将清空。</p>', {action: 'reset'}, '确认重置');
+byId('cancel').onclick = () => dialog.close();
 byId('add').onclick = () => survey();
 byId('upload').onclick = () => byId('import').click();
 byId('import').onchange = async event => {
